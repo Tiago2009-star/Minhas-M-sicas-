@@ -1,6 +1,7 @@
 name: APK
 on:
   push:
+    paths-ignore: ['docs/**', '.github/**']
   workflow_dispatch:
 permissions:
   contents: write
