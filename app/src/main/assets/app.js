@@ -5,7 +5,8 @@ const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } c
 
 let favoritos = ler('favoritos', []);
 let playlists = ler('playlists', {});
-let resultados = [], fila = [], atual = -1;
+let recentes = ler('recentes', []),
+     fila = [], atual = -1;
 let aba = 'pesquisa', aberta = null;   // playlist aberta
 let player = null, pronto = false, erros = 0;
 
@@ -20,7 +21,7 @@ window.onYouTubeIframeAPIReady = () => {
       onReady: () => { pronto = true; if (atual >= 0) carregar(); },
       onStateChange: e => {
         $('tocar').textContent = e.data === YT.PlayerState.PLAYING ? '⏸' : '▶';
-        if (e.data === YT.PlayerState.PLAYING) erros = 0;
+        if (e.data === YT.PlayerState.PLAYING) { erros = 0; dados(); }
         if (e.data === YT.PlayerState.ENDED) saltar(1);
       },
       onError: e => {
@@ -52,33 +53,33 @@ $('anterior').onclick = () => saltar(-1);
 $('seguinte').onclick = () => saltar(1);
 
 /* ---------- pesquisa ---------- */
-const descodificar = t => new DOMParser().parseFromString(t, 'text/html').documentElement.textContent;
-
-$('procurar').onsubmit = async e => {
+// A app Android abre a pesquisa do próprio YouTube; não é preciso chave.
+$('procurar').onsubmit = e => {
   e.preventDefault();
-  const q = $('texto').value.trim(), key = ler('chave', '');
-  if (!q) return;
-  if (!key) { aviso('Primeiro guarda a tua chave no separador Chave.'); return; }
   $('texto').blur();
-  aviso('A procurar…');
-  const params = new URLSearchParams({ part: 'snippet', type: 'video', videoCategoryId: '10',
-    videoEmbeddable: 'true', maxResults: '25', q, key });
-  try {
-    const r = await fetch('https://www.googleapis.com/youtube/v3/search?' + params);
-    const dados = await r.json();
-    if (!r.ok) throw new Error(descodificar(dados.error?.message || 'Erro ' + r.status));
-    resultados = dados.items.map(i => ({ id: i.id.videoId, titulo: descodificar(i.snippet.title),
-      canal: descodificar(i.snippet.channelTitle), capa: i.snippet.thumbnails.default.url }));
-    aviso(resultados.length ? '' : 'Sem resultados.');
-    desenhar();
-  } catch (err) { aviso('Pesquisa falhou: ' + err.message); }
+  location.href = '/procurar?q=' + encodeURIComponent($('texto').value.trim());
 };
 
-$('definicoes').onsubmit = e => {
-  e.preventDefault();
-  gravar('chave', $('chave').value.trim());
-  aviso('Chave guardada.');
+// Chamada pela app Android quando se toca num vídeo na pesquisa.
+window.adicionar = id => {
+  const m = recentes.find(x => x.id === id) || favoritos.find(x => x.id === id) ||
+    { id, titulo: 'A carregar…', canal: '', capa: `https://i.ytimg.com/vi/${id}/default.jpg` };
+  recentes = [m, ...recentes.filter(x => x.id !== id)].slice(0, 50);
+  gravar('recentes', recentes);
+  aba = 'pesquisa';
+  tocarDe(recentes, 0);
 };
+
+// O título e o canal vêm do leitor.
+function dados() {
+  const m = fila[atual], d = player.getVideoData();
+  if (!m || d.video_id !== m.id || !d.title || m.titulo === d.title) return;
+  const listas = [fila, recentes, favoritos, ...Object.values(playlists)];
+  listas.forEach(l => l.filter(x => x.id === m.id).forEach(x => { x.titulo = d.title; x.canal = d.author; }));
+  gravar('recentes', recentes); gravar('favoritos', favoritos); gravar('playlists', playlists);
+  $('titulo').textContent = d.title;
+  desenhar();
+}
 
 /* ---------- favoritos e playlists ---------- */
 function favorito(m) {
@@ -126,9 +127,8 @@ function musicas(lista, remover) {
 function desenhar() {
   $('lista').replaceChildren();
   $('procurar').hidden = aba !== 'pesquisa';
-  $('definicoes').hidden = aba !== 'definicoes';
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === aba));
-  if (aba === 'pesquisa') musicas(resultados);
+  if (aba === 'pesquisa') musicas(recentes);
   if (aba === 'fila') musicas(fila);
   if (aba === 'favoritos') musicas(favoritos);
   if (aba === 'playlists') {
@@ -145,11 +145,10 @@ function desenhar() {
       });
     }
   }
-  if (!$('lista').children.length && !['pesquisa', 'definicoes'].includes(aba)) linha('Ainda não há nada aqui', '', null);
+  if (!$('lista').children.length && aba !== 'pesquisa') linha('Ainda não há nada aqui', '', null);
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { aba = b.dataset.aba; aberta = null; aviso(''); desenhar(); });
 
-if (!ler('chave', '')) aba = 'definicoes';
 desenhar();
 const api = document.createElement('script');
 api.src = 'https://www.youtube.com/iframe_api';
