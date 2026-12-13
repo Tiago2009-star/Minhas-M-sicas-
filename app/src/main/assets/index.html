@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Minhas Músicas</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="leitor">
+  <div id="video"><div id="player"></div></div>
+  <div id="titulo">Escolhe uma música</div>
+  <div class="controlos">
+    <button id="anterior" aria-label="Anterior">⏮</button>
+    <button id="tocar" aria-label="Tocar ou pausar">▶</button>
+    <button id="seguinte" aria-label="Seguinte">⏭</button>
+  </div>
+</section>
+<nav>
+  <button data-aba="pesquisa">Pesquisa</button>
+  <button data-aba="fila">Fila</button>
+  <button data-aba="favoritos">Favoritos</button>
+  <button data-aba="playlists">Playlists</button>
+  <button data-aba="definicoes">Chave</button>
+</nav>
+<main>
+  <form id="procurar">
+    <input id="texto" type="search" placeholder="Música ou artista" autocomplete="off">
+    <button>Procurar</button>
+  </form>
+  <form id="definicoes">
+    <p>Cola aqui a tua chave da YouTube Data API v3. Fica guardada só neste telemóvel.</p>
+    <input id="chave" type="password" placeholder="Chave da API" autocomplete="off">
+    <button>Guardar</button>
+  </form>
+  <p id="aviso" role="status"></p>
+  <ul id="lista"></ul>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
