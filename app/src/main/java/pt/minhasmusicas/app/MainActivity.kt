@@ -46,8 +46,12 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false
                 if (request.url.host == packageName) {
-                    if (request.url.path != "/procurar") return false
-                    abrirBusca(request.url.getQueryParameter("q").orEmpty())
+                    when (request.url.path) {
+                        "/procurar" -> abrirBusca(request.url.getQueryParameter("q").orEmpty())
+                        "/dormir" -> view.keepScreenOn = false
+                        "/acordar" -> view.keepScreenOn = true
+                        else -> return false
+                    }
                     return true
                 }
                 // Ligações externas abrem no navegador, não dentro da app.

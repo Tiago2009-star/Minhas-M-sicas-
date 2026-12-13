@@ -9,6 +9,8 @@ let recentes = ler('recentes', []),
      fila = [], atual = -1;
 let aba = 'pesquisa', aberta = null;   // playlist aberta
 let player = null, pronto = false, erros = 0;
+let ordem = [], aleatorio = false, repetir = 0;   // repetir: 0 não, 1 fila, 2 música
+let sono = null, dormiu = false;
 
 function aviso(t) { $('aviso').textContent = t; }
 
@@ -22,7 +24,9 @@ window.onYouTubeIframeAPIReady = () => {
       onStateChange: e => {
         $('tocar').textContent = e.data === YT.PlayerState.PLAYING ? '⏸' : '▶';
         if (e.data === YT.PlayerState.PLAYING) { erros = 0; dados(); }
-        if (e.data === YT.PlayerState.ENDED) saltar(1);
+        if (e.data === YT.PlayerState.ENDED) {
+          if (repetir === 2) { player.seekTo(0, true); player.playVideo(); } else saltar(1);
+        }
       },
       onError: e => {
         aviso(`Este vídeo não pode ser reproduzido (erro ${e.data}).`);
@@ -35,19 +39,78 @@ window.onYouTubeIframeAPIReady = () => {
 function carregar() {
   const m = fila[atual];
   $('titulo').textContent = m.titulo;
+  $('canal').textContent = m.canal;
+  acordar();
   if (pronto) player.loadVideoById(m.id);
   desenhar();
 }
-function tocarDe(lista, i) { fila = lista.slice(); atual = i; erros = 0; aviso(''); carregar(); }
+function baralhar() {
+  const m = fila[atual], resto = fila.filter((_, i) => i !== atual);
+  for (let i = resto.length - 1; i > 0; i--) {
+    const k = Math.floor(Math.random() * (i + 1));
+    [resto[i], resto[k]] = [resto[k], resto[i]];
+  }
+  fila = [m, ...resto]; atual = 0;
+}
+function tocarDe(lista, i) {
+  fila = lista.slice(); ordem = lista.slice(); atual = i; erros = 0; aviso('');
+  if (aleatorio) baralhar();
+  carregar();
+}
 function saltar(d) {
-  const i = atual + d;
+  let i = atual + d;
+  if (repetir && fila.length) i = (i + fila.length) % fila.length;
   if (i >= 0 && i < fila.length) { atual = i; carregar(); }
 }
 window.pausar = () => { if (pronto) player.pauseVideo(); };
 
 $('tocar').onclick = () => {
   if (!pronto || atual < 0) return;
-  player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo();
+  if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo();
+  else { acordar(); player.playVideo(); }
+};
+$('aleatorio').onclick = () => {
+  aleatorio = !aleatorio;
+  $('aleatorio').classList.toggle('ligado', aleatorio);
+  if (atual < 0) return;
+  if (aleatorio) baralhar();
+  else { const id = fila[atual].id; fila = ordem.slice(); atual = fila.findIndex(x => x.id === id); }
+  desenhar();
+};
+$('repetir').onclick = () => {
+  repetir = (repetir + 1) % 3;
+  $('repetir').classList.toggle('ligado', repetir > 0);
+  $('repetir').textContent = repetir === 2 ? '🔂' : '🔁';
+  aviso(['Repetição desligada.', 'A repetir a fila.', 'A repetir esta música.'][repetir]);
+};
+
+/* ---------- progresso ---------- */
+const tempo = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+let aArrastar = false;
+setInterval(() => {
+  if (!pronto || atual < 0 || aArrastar) return;
+  const d = player.getDuration() || 0, t = player.getCurrentTime() || 0;
+  $('agora').textContent = tempo(t); $('total').textContent = tempo(d);
+  $('barra').value = d ? Math.round(t / d * 1000) : 0;
+}, 500);
+$('barra').oninput = () => { aArrastar = true; };
+$('barra').onchange = () => {
+  aArrastar = false;
+  if (pronto && atual >= 0) player.seekTo($('barra').value / 1000 * player.getDuration(), true);
+};
+
+/* ---------- temporizador ---------- */
+// Ao terminar, pausa e deixa o ecrã apagar.
+function acordar() { if (dormiu) { dormiu = false; location.href = '/acordar'; } }
+$('minutos').onchange = () => {
+  clearTimeout(sono);
+  const min = Number($('minutos').value);
+  if (!min) return aviso('Temporizador desligado.');
+  aviso(`A música para daqui a ${min} minutos.`);
+  sono = setTimeout(() => {
+    window.pausar(); dormiu = true; $('minutos').value = '0';
+    aviso('Temporizador terminado.'); location.href = '/dormir';
+  }, min * 60000);
 };
 $('anterior').onclick = () => saltar(-1);
 $('seguinte').onclick = () => saltar(1);
@@ -78,6 +141,7 @@ function dados() {
   listas.forEach(l => l.filter(x => x.id === m.id).forEach(x => { x.titulo = d.title; x.canal = d.author; }));
   gravar('recentes', recentes); gravar('favoritos', favoritos); gravar('playlists', playlists);
   $('titulo').textContent = d.title;
+  $('canal').textContent = d.author;
   desenhar();
 }
 
@@ -127,6 +191,8 @@ function musicas(lista, remover) {
 function desenhar() {
   $('lista').replaceChildren();
   $('procurar').hidden = aba !== 'pesquisa';
+  $('cabecalho').textContent = { pesquisa: recentes.length ? 'Ouvidas recentemente' : 'Procura uma música para começar',
+    fila: 'Fila', favoritos: 'Músicas favoritas', playlists: 'As tuas playlists' }[aba];
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === aba));
   if (aba === 'pesquisa') musicas(recentes);
   if (aba === 'fila') musicas(fila);

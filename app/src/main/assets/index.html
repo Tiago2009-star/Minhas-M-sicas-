@@ -11,26 +11,43 @@
 <section id="leitor">
   <div id="video"><div id="player"></div></div>
   <div id="titulo">Escolhe uma música</div>
+  <div id="canal">Minhas Músicas</div>
+  <div class="progresso">
+    <span id="agora">0:00</span>
+    <input id="barra" type="range" min="0" max="1000" value="0" aria-label="Progresso">
+    <span id="total">0:00</span>
+  </div>
   <div class="controlos">
+    <button id="aleatorio" aria-label="Aleatório">🔀</button>
     <button id="anterior" aria-label="Anterior">⏮</button>
     <button id="tocar" aria-label="Tocar ou pausar">▶</button>
     <button id="seguinte" aria-label="Seguinte">⏭</button>
+    <button id="repetir" aria-label="Repetir">🔁</button>
   </div>
 </section>
-<nav>
-  <button data-aba="pesquisa">Procurar</button>
-  <button data-aba="fila">Fila</button>
-  <button data-aba="favoritos">Favoritos</button>
-  <button data-aba="playlists">Playlists</button>
-</nav>
 <main>
   <form id="procurar">
     <input id="texto" type="search" placeholder="Música ou artista" autocomplete="off">
     <button>Procurar</button>
   </form>
+  <label id="sono">Temporizador
+    <select id="minutos">
+      <option value="0">desligado</option>
+      <option value="15">15 min</option>
+      <option value="30">30 min</option>
+      <option value="60">60 min</option>
+    </select>
+  </label>
   <p id="aviso" role="status"></p>
+  <h2 id="cabecalho"></h2>
   <ul id="lista"></ul>
 </main>
+<nav>
+  <button data-aba="pesquisa">Início</button>
+  <button data-aba="fila">Fila</button>
+  <button data-aba="favoritos">Favoritos</button>
+  <button data-aba="playlists">Playlists</button>
+</nav>
 <script src="app.js"></script>
 </body>
 </html>
